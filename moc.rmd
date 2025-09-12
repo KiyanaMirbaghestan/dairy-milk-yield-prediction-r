@@ -1,0 +1,177 @@
+---
+title: "Milk of cow"
+author: "Kiyana"
+date: "2025-09-12"
+output: word_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Read data
+```{r}
+data=read.csv("G:/reg/reco14010405.csv")
+head(data)
+str(data)
+dim(data)
+data <- na.omit(data)
+colSums(is.na(data))
+hist(data$record,
+     main = "Distribution of Record",
+     xlab = "Record",
+     col = "skyblue", border = "white")
+```
+
+##Simple Linear Regression
+```{r}
+model=lm(record~baharband+shirwary+opendays,data=data)
+summary(model)
+par(mfrow = c(2, 2))   
+plot(model)
+par(mfrow = c(1, 1))  
+```
+
+## Logistic Regression
+```{r}
+## Logistic Regression
+data$Highrecord = ifelse(data$record > median(data$record), 1, 0)
+data$Highrecord = factor(data$Highrecord)
+model = glm(Highrecord ~ baharband + shirwary + opendays, data = data, family = binomial)
+summary(model)
+```
+
+## Non_linear Regression like polynomial
+```{r}
+model_poly <- lm(record ~ poly(baharband, 2) + poly(shirwary, 2) + poly(opendays, 2), data = data)
+summary(model_poly)
+pred_poly <- predict(model_poly, data)
+
+plot(data$record, pred_poly,
+     xlab = "Actual Record",
+     ylab = "Predicted Record (Polynomial)",
+     main = "Actual vs Predicted - Polynomial Regression",
+     pch = 19, col = "darkgreen")
+abline(0, 1, col = "red", lwd = 2)
+```
+
+###KNN
+```{r}
+set.seed(123)  
+
+# want to choose predicted variables
+X <- data[, c("baharband", "shirwary", "opendays")]
+y <- data$Highrecord
+
+# Normalaize for KNN
+X_scaled <- as.data.frame(scale(X))
+
+#split to train and test 
+n <- nrow(X_scaled)
+train_index <- sample(1:n, size = round(0.7 * n))  # 70% train
+X_train <- X_scaled[train_index, ]
+X_test  <- X_scaled[-train_index, ]
+y_train <- y[train_index]
+y_test  <- y[-train_index]
+
+# KNN/ K=5
+library(class)
+knn_pred <- knn(train = X_train, test = X_test, cl = y_train, k = 5)
+
+# Recognize caution
+table(Predicted = knn_pred, Actual = y_test)
+mean(knn_pred == y_test)   # Accuracy
+
+```
+
+
+# KNN
+```{r}
+###KNN
+set.seed(123)  
+
+# want to choose predicted variables
+X <- data[, c("baharband", "shirwary", "opendays")]
+y <- data$Highrecord
+
+# Normalaize for KNN
+X_scaled <- as.data.frame(scale(X))
+
+#split to train and test 
+n <- nrow(X_scaled)
+train_index <- sample(1:n, size = round(0.7 * n))  # 70% train
+X_train <- X_scaled[train_index, ]
+X_test  <- X_scaled[-train_index, ]
+y_train <- y[train_index]
+y_test  <- y[-train_index]
+
+# KNN/ K=5
+library(class)
+knn_pred <- knn(train = X_train, test = X_test, cl = y_train, k = 5)
+
+# Recognize caution
+table(Predicted = knn_pred, Actual = y_test)
+mean(knn_pred == y_test)   # Accuracy
+
+
+library(class)
+set.seed(123)
+data$Highrecord <- ifelse(data$record > median(data$record), 1, 0)
+data$Highrecord <- factor(data$Highrecord)
+
+results <- data.frame(baharband = 1:10, Accuracy = NA)
+
+for (b in 1:10) {
+  
+  subset_data <- data[data$baharband == b, ]
+  subset_data <- na.omit(subset_data)
+  if (nrow(subset_data) < 10) {
+    results$Accuracy[b] <- NA
+    next
+  }
+  
+  #x and y
+  X <- subset_data[, c("shirwary", "opendays")]
+  y <- subset_data$Highrecord
+  
+  #Normalize (Eliminate NAN)
+  X_scaled <- scale(X)
+  X_scaled <- as.data.frame(X_scaled)
+  X_scaled <- X_scaled[, colSums(is.na(X_scaled)) == 0, drop = FALSE]
+  
+  if (ncol(X_scaled) == 0) {
+    results$Accuracy[b] <- NA
+    next
+  }
+  
+  n <- nrow(X_scaled)
+  train_index <- sample(1:n, size = round(0.7 * n))
+  
+  X_train <- X_scaled[train_index, , drop = FALSE]
+  X_test  <- X_scaled[-train_index, , drop = FALSE]
+  y_train <- y[train_index]
+  y_test  <- y[-train_index]
+  
+  # train and test must not NAN or one-class
+  if (length(unique(y_train)) < 2 || length(unique(y_test)) < 1) {
+    results$Accuracy[b] <- NA
+    next
+  }
+  
+  knn_pred <- knn(train = X_train, test = X_test, cl = y_train, k = 5)
+  acc <- mean(knn_pred == y_test)
+  results$Accuracy[b] <- acc
+}
+print(results)
+
+library(ggplot2)
+ggplot(results, aes(x = factor(baharband), y = Accuracy)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = round(Accuracy, 2)), 
+            vjust = -0.5, size = 3.5) +
+  labs(title = "KNN Accuracy by baharband",
+       x = "baharband",
+       y = "Accuracy") +
+  theme_minimal()
+
+```
